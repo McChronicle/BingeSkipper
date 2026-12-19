@@ -1,10 +1,4 @@
-
-export interface Configuration {
-    skipIntro: boolean,
-    skipRecap: boolean,
-    autoClickNextEpisode: boolean,
-    autoClickContinueWatching: boolean,
-}
+import { Configuration, isConfigKey } from "./config";
 
 export const config: Configuration = await loadConfig();
 
@@ -13,15 +7,11 @@ export async function loadConfig(): Promise<Configuration> {
     return res;
 };
 
-export type ConfigValue = "autoClickContinueWatching" | "autoClickNextEpisode" | "skipIntro" | "skipRecap";
-type MaybeConfigValue = ConfigValue | null;
-
 chrome.storage.sync.onChanged.addListener((changes) => {
     for (const key in changes) {
-        const keyConfigValue: MaybeConfigValue = key as MaybeConfigValue;
-        if (keyConfigValue !== null) {
-            const change: chrome.storage.StorageChange = changes[keyConfigValue];
-            config[keyConfigValue] = change.newValue;
+        if (isConfigKey(key)) {
+            const change: chrome.storage.StorageChange = changes[key];
+            config[key] = change.newValue;
         }
     }
 });
