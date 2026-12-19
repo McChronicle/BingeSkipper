@@ -9,8 +9,15 @@ export type Configuration = {
     autoClickContinueWatching: boolean,
 }
 
-export type ConfigValue = keyof typeof DEFAULT_CONFIG;
+export type ConfigKey = keyof typeof DEFAULT_CONFIG;
 
-export function isConfigKey(value: string): value is ConfigValue {
+export function isConfigKey(value: string): value is ConfigKey {
     return Object.keys(DEFAULT_CONFIG).includes(value);
+}
+
+export function configValueOrDefault(key: ConfigKey, value: unknown): boolean {
+    if (typeof value === "boolean") {
+        return value;
+    }
+    return DEFAULT_CONFIG[key];
 }
