@@ -6,6 +6,7 @@ let buttons: FakeButton[];
 let config: Configuration;
 let querySelectorAll: jest.Mock;
 let mutate: () => void;
+let video: { currentSrc: string };
 
 function show(uia: string): FakeButton {
     const button: FakeButton = { dataset: { uia }, click: jest.fn() };
@@ -25,7 +26,9 @@ beforeEach(() => {
     buttons = [];
     config = { ...DEFAULT_CONFIG };
     querySelectorAll = jest.fn((selector: string) => buttons.filter((button) => selector.includes(`[data-uia='${button.dataset.uia}']`)));
-    (globalThis as any).document = { body: {}, querySelectorAll };
+    video = { currentSrc: "blob:1" };
+    (globalThis as any).document = { body: {}, querySelectorAll, querySelector: () => video };
+    (globalThis as any).location = { pathname: "/watch/1" };
     (globalThis as any).MutationObserver = class {
         constructor(callback: () => void) { mutate = callback; }
         observe(): void { }
@@ -35,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
     jest.useRealTimers();
     delete (globalThis as any).document;
+    delete (globalThis as any).location;
     delete (globalThis as any).MutationObserver;
 });
 
@@ -118,4 +122,55 @@ test("searches the page at most once per interval and does not miss the last cha
     mutate();
     jest.advanceTimersByTime(100);
     expect(button.click).toHaveBeenCalledTimes(1);
+});
+
+describe("next episode", () => {
+    const NEXT = "next-episode-seamless-button";
+
+    beforeEach(() => {
+        startContentScript();
+        jest.advanceTimersByTime(20_000);
+    });
+
+    test("is clicked only once per episode, even if the click had no effect", () => {
+        const first = show(NEXT);
+        mutate();
+        jest.advanceTimersByTime(60_000);
+        buttons = [];
+        const second = show("next-episode-seamless-button-draining");
+        mutate();
+        jest.advanceTimersByTime(60_000);
+        expect(first.click).toHaveBeenCalledTimes(1);
+        expect(second.click).not.toHaveBeenCalled();
+    });
+
+    test("is not clicked when the old button is still there after the next episode started", () => {
+        show(NEXT);
+        mutate();
+        (globalThis as any).location.pathname = "/watch/2";
+        video.currentSrc = "blob:2";
+        buttons = [];
+        const leftover = show(NEXT);
+        mutate();
+        jest.advanceTimersByTime(8000);
+        buttons = [];
+        mutate();
+        jest.advanceTimersByTime(60_000);
+        expect(leftover.click).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ["address", () => { (globalThis as any).location.pathname = "/watch/2"; }],
+        ["video", () => { video.currentSrc = "blob:2"; }],
+    ])("is clicked again in the next episode, recognized by its %s", (_name, startNextEpisode) => {
+        show(NEXT);
+        mutate();
+        buttons = [];
+        startNextEpisode();
+        mutate();
+        jest.advanceTimersByTime(20_000);
+        const next = show(NEXT);
+        mutate();
+        expect(next.click).toHaveBeenCalledTimes(1);
+    });
 });

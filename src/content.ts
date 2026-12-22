@@ -27,7 +27,11 @@ const CHECK_INTERVAL_MS: number = 100;
 // a button stays on the page for a moment after it was clicked, only click again if it is still there after this time
 const CLICK_COOLDOWN_MS: number = 1000;
 
+// the button of the previous episode can still be there when the next one has already started
+const NEXT_EPISODE_COOLDOWN_MS: number = 10_000;
+
 const lastClicks: Map<ConfigKey, number> = new Map<ConfigKey, number>();
+let finishedEpisode: string | undefined;
 let lastCheck: number = -Infinity;
 let scheduledCheck: ReturnType<typeof setTimeout> | undefined;
 
@@ -44,10 +48,19 @@ function clickButtons(): void {
         if (key === undefined || !config[key]) {
             return;
         }
-        const remainingCooldown: number = (lastClicks.get(key) ?? -Infinity) + CLICK_COOLDOWN_MS - now;
+        const isNextEpisode: boolean = key === "autoClickNextEpisode";
+        // a second click could skip a whole episode, so there is no second attempt
+        if (isNextEpisode && finishedEpisode === currentEpisode()) {
+            return;
+        }
+        const cooldown: number = isNextEpisode ? NEXT_EPISODE_COOLDOWN_MS : CLICK_COOLDOWN_MS;
+        const remainingCooldown: number = (lastClicks.get(key) ?? -Infinity) + cooldown - now;
         if (remainingCooldown > 0) {
             nextCheckDelay = Math.min(nextCheckDelay, remainingCooldown);
             return;
+        }
+        if (isNextEpisode) {
+            finishedEpisode = currentEpisode();
         }
         lastClicks.set(key, now);
         button.click();
@@ -56,6 +69,14 @@ function clickButtons(): void {
     if (nextCheckDelay !== Infinity) {
         scheduledCheck = setTimeout(clickButtons, nextCheckDelay);
     }
+}
+
+/**
+ * The address contains the id of the episode. The video source is included as well, so that the next episode is
+ * also recognized if Netflix should stop updating the address.
+ */
+function currentEpisode(): string {
+    return `${location.pathname} ${document.querySelector("video")?.currentSrc ?? ""}`;
 }
 
 function onMutation(): void {
