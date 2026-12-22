@@ -1,40 +1,37 @@
-import { Configuration, DEFAULT_CONFIG } from "./config";
+import { ConfigKey } from "./config";
 
-chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion: previousVersionString }: chrome.runtime.InstalledDetails) => {
-    if (reason === "install") {
-        await chrome.storage.sync.set(DEFAULT_CONFIG);
-    } else if (reason === "update") {
-        if (previousVersionString !== undefined) {
-            const previousVersion: StandardVersionNumber = toStandardVersionNumber(previousVersionString);
-            if (previousVersion.major <= 2) {
-                if (previousVersion.minor === 0) { // migration from <= 2.0.0
-                    const storageValuesOld: { [key: string]: boolean } = await chrome.storage.sync.get(["autoClickContinueWatching", "autoClickNextEpisode", "skipIntroAndRecap"]);
-                    const config: Configuration = {
-                        autoClickContinueWatching: storageValuesOld["autoClickContinueWatching"],
-                        autoClickNextEpisode: storageValuesOld["autoClickNextEpisode"],
-                        skipIntro: storageValuesOld["skipIntroAndRecap"],
-                        skipRecap: storageValuesOld["skipIntroAndRecap"],
-                    }
-                    await chrome.storage.sync.clear();
-                    await chrome.storage.sync.set(config);
-                }
-            }
-        }
+// setting used before 2.2.0, which was split into skipIntro and skipRecap
+const LEGACY_SKIP_KEY: string = "skipIntroAndRecap";
+const SPLIT_SKIP_KEYS: ConfigKey[] = ["skipIntro", "skipRecap"];
+
+/**
+ * Default values are not stored here, they are used automatically for missing values. Storing them would
+ * overwrite the synced settings of the user when the extension gets installed on another device.
+ */
+chrome.runtime.onInstalled.addListener(async ({ reason }: chrome.runtime.InstalledDetails) => {
+    if (reason === "install" || reason === "update") {
+        await migrateLegacySkipSetting();
     }
 });
 
-interface StandardVersionNumber {
-    major: number,
-    minor: number,
-    patch: number,
-}
-
-function toStandardVersionNumber(versionString: string): StandardVersionNumber {
-    const split: string[] = versionString.split(".");
-    const versionNumber: StandardVersionNumber = {
-        major: +split[0],
-        minor: +split[1],
-        patch: +split[2],
-    };
-    return versionNumber;
+/**
+ * Checks for the old setting itself instead of the previous version number, because settings are synced:
+ * another device may already have migrated them, or may still be using an old version.
+ */
+async function migrateLegacySkipSetting(): Promise<void> {
+    const stored: { [key: string]: unknown } = await chrome.storage.sync.get([LEGACY_SKIP_KEY, ...SPLIT_SKIP_KEYS]);
+    const legacyValue: unknown = stored[LEGACY_SKIP_KEY];
+    if (legacyValue === undefined) {
+        return;
+    }
+    if (typeof legacyValue === "boolean") {
+        const migrated: { [key: string]: boolean } = {};
+        for (const key of SPLIT_SKIP_KEYS) {
+            if (typeof stored[key] !== "boolean") {
+                migrated[key] = legacyValue;
+            }
+        }
+        await chrome.storage.sync.set(migrated);
+    }
+    await chrome.storage.sync.remove(LEGACY_SKIP_KEY);
 }

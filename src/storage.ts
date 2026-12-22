@@ -1,19 +1,8 @@
-import { Configuration, DEFAULT_CONFIG, configValueOrDefault, isConfigKey } from "./config";
+import { Configuration, ConfigKey, DEFAULT_CONFIG, configValueOrDefault, isConfigKey } from "./config";
 
-export const config: Configuration = await loadConfig();
+export const config: Configuration = { ...DEFAULT_CONFIG };
 
-export async function loadConfig(): Promise<Configuration> {
-    const localConfig: Configuration = { ...DEFAULT_CONFIG };
-    for (const key of Object.keys(DEFAULT_CONFIG)) {
-        if (isConfigKey(key)) {
-            const storageEntry: {[key: string]: unknown} = await chrome.storage.sync.get(key);
-            const configValue: boolean = configValueOrDefault(key, storageEntry[key]);
-            localConfig[key] = configValue;
-        }
-    }
-    return localConfig;
-};
-
+// registered before the config is loaded, so that no change is missed in between
 chrome.storage.sync.onChanged.addListener((changes) => {
     for (const key in changes) {
         if (isConfigKey(key)) {
@@ -22,3 +11,15 @@ chrome.storage.sync.onChanged.addListener((changes) => {
         }
     }
 });
+
+Object.assign(config, await loadConfig());
+
+export async function loadConfig(): Promise<Configuration> {
+    const keys: ConfigKey[] = Object.keys(DEFAULT_CONFIG).filter(isConfigKey);
+    const storedValues: { [key: string]: unknown } = await chrome.storage.sync.get(keys);
+    const localConfig: Configuration = { ...DEFAULT_CONFIG };
+    for (const key of keys) {
+        localConfig[key] = configValueOrDefault(key, storedValues[key]);
+    }
+    return localConfig;
+};
