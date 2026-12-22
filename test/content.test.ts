@@ -10,6 +10,7 @@ const FALLBACK_SEARCH = "button, [role='button']";
 
 let config: Configuration;
 let mutate: () => void;
+let requestPageInfo: () => unknown;
 let video: { currentTime: number, duration: number, currentSrc: string };
 
 function show(uia: string | undefined, { label = "", ariaLabel = "", className = "", tag = "button" } = {}): ShownButton {
@@ -57,6 +58,19 @@ beforeEach(() => {
     (globalThis as any).MutationObserver = class {
         constructor(callback: () => void) { mutate = callback; }
         observe(): void { }
+    };
+    (globalThis as any).chrome = {
+        runtime: {
+            onMessage: {
+                addListener: (listener: any) => {
+                    requestPageInfo = () => {
+                        const sendResponse = jest.fn();
+                        listener("getPageInfo", {}, sendResponse);
+                        return sendResponse.mock.calls[0][0];
+                    };
+                }
+            }
+        }
     };
 });
 
@@ -294,5 +308,18 @@ describe("fallback for buttons without a known data-uia", () => {
         mutate();
         jest.advanceTimersByTime(5000);
         expect(button.click).not.toHaveBeenCalled();
+    });
+});
+
+test("describes the page for a problem report without labels", () => {
+    startContentScript();
+    jest.advanceTimersByTime(5000);
+    show("player-skip-intro", { label: "Skip Intro", className: "abc watch-video--skip-content-button" });
+    show(undefined, { label: "Secret Title" });
+    mutate();
+    expect(requestPageInfo()).toEqual({
+        isPlayerPage: true,
+        buttons: ["player-skip-intro .watch-video--skip-content-button", "(no data-uia)"],
+        clicks: { skipIntro: "id" },
     });
 });

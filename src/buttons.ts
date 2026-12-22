@@ -43,7 +43,7 @@ const LABELS: ReadonlyMap<string, ConfigKey> = new Map<string, ConfigKey>([
     ]),
 ]);
 
-type Detection = "id" | "fallback";
+export type Detection = "id" | "fallback";
 
 export type FoundButton = { key: ConfigKey, element: HTMLElement, detection: Detection };
 
@@ -74,8 +74,22 @@ export function findButtons(isEnabled: (key: ConfigKey) => boolean): FoundButton
     return found;
 }
 
-function isPlayerPage(): boolean {
+export function isPlayerPage(): boolean {
     return location.pathname.startsWith("/watch/");
+}
+
+/**
+ * Describes the buttons on the page for a problem report. Labels are left out on purpose, because they can
+ * contain the title of what the user is watching.
+ */
+export function describeButtons(): string[] {
+    const descriptions: Set<string> = new Set<string>();
+    document.querySelectorAll<HTMLElement>(ANY_BUTTON_SELECTOR).forEach((element: HTMLElement) => {
+        const uia: string = element.dataset["uia"] ?? "(no data-uia)";
+        const classes: string = [...element.classList].filter((name: string) => name.startsWith("watch-video")).join(".");
+        descriptions.add(classes === "" ? uia : `${uia} .${classes}`);
+    });
+    return [...descriptions];
 }
 
 function guessKey(element: HTMLElement, isEnabled: (key: ConfigKey) => boolean): ConfigKey | undefined {
