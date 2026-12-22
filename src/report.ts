@@ -1,9 +1,10 @@
 import { Configuration } from "./config";
 import { Detection } from "./buttons";
 
-// TODO: replace both with the values of the real form
-const FORM_URL: string = "https://docs.google.com/forms/d/e/FORM_ID/viewform";
-const DETAILS_FIELD: string = "entry.0";
+// the answers go to the Google account of the owner of the form
+const FORM_URL: string = "https://docs.google.com/forms/d/e/1FAIpQLSf7XKehWK5UH1TkWN7ZOXaybMZRvS0L-FBkpxIcIQjNQwMojg/viewform";
+// field "Technical details"
+const DETAILS_FIELD: string = "entry.258485558";
 
 // addresses that are too long get rejected
 const MAX_BUTTONS_LENGTH: number = 3000;
