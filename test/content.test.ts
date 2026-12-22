@@ -1,17 +1,35 @@
+/**
+ * @jest-environment jsdom
+ * @jest-environment-options {"url": "https://www.netflix.com/"}
+ */
 import { Configuration, DEFAULT_CONFIG } from "../src/config";
 
-type FakeButton = { dataset: { uia: string }, click: jest.Mock };
+type ShownButton = { element: HTMLElement, click: jest.Mock };
 
-let buttons: FakeButton[];
+const FALLBACK_SEARCH = "button, [role='button']";
+
 let config: Configuration;
-let querySelectorAll: jest.Mock;
 let mutate: () => void;
-let video: { currentSrc: string };
+let video: { currentTime: number, duration: number, currentSrc: string };
 
-function show(uia: string): FakeButton {
-    const button: FakeButton = { dataset: { uia }, click: jest.fn() };
-    buttons.push(button);
-    return button;
+function show(uia: string | undefined, { label = "", ariaLabel = "", className = "", tag = "button" } = {}): ShownButton {
+    const element = document.createElement(tag);
+    if (uia !== undefined) {
+        element.dataset["uia"] = uia;
+    }
+    if (ariaLabel !== "") {
+        element.setAttribute("aria-label", ariaLabel);
+    }
+    element.className = className;
+    element.textContent = label;
+    const click = jest.fn();
+    element.addEventListener("click", click);
+    document.body.append(element);
+    return { element, click };
+}
+
+function hideAll(): void {
+    document.querySelectorAll("button").forEach((button) => button.remove());
 }
 
 function startContentScript(): void {
@@ -21,14 +39,21 @@ function startContentScript(): void {
     });
 }
 
+function goTo(path: string): void {
+    history.pushState(null, "", path);
+}
+
 beforeEach(() => {
     jest.useFakeTimers();
-    buttons = [];
     config = { ...DEFAULT_CONFIG };
-    querySelectorAll = jest.fn((selector: string) => buttons.filter((button) => selector.includes(`[data-uia='${button.dataset.uia}']`)));
-    video = { currentSrc: "blob:1" };
-    (globalThis as any).document = { body: {}, querySelectorAll, querySelector: () => video };
-    (globalThis as any).location = { pathname: "/watch/1" };
+    goTo("/watch/1");
+    document.body.innerHTML = "<video></video>";
+    video = { currentTime: 1000, duration: 3000, currentSrc: "blob:1" };
+    for (const property of ["currentTime", "duration", "currentSrc"] as const) {
+        Object.defineProperty(document.querySelector("video"), property, { get: () => video[property] });
+    }
+    // jsdom has no layout, so every element would count as invisible
+    Element.prototype.getClientRects = function () { return (this.classList.contains("hidden") ? [] : [{}]) as any; };
     (globalThis as any).MutationObserver = class {
         constructor(callback: () => void) { mutate = callback; }
         observe(): void { }
@@ -36,10 +61,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    jest.restoreAllMocks();
     jest.useRealTimers();
-    delete (globalThis as any).document;
-    delete (globalThis as any).location;
-    delete (globalThis as any).MutationObserver;
 });
 
 const allButtons: [string, keyof Configuration][] = [
@@ -81,7 +104,7 @@ test("clicks only once while the button is being removed", () => {
         mutate();
         jest.advanceTimersByTime(10);
     }
-    buttons = [];
+    hideAll();
     jest.advanceTimersByTime(5000);
     expect(button.click).toHaveBeenCalledTimes(1);
 });
@@ -110,12 +133,13 @@ test("clicks again when the first click had no effect", () => {
 test("searches the page at most once per interval and does not miss the last change", () => {
     startContentScript();
     jest.advanceTimersByTime(5000);
-    querySelectorAll.mockClear();
+    const querySelectorAll = jest.spyOn(document, "querySelectorAll");
     for (let i = 0; i < 100; i++) {
         mutate();
         jest.advanceTimersByTime(1);
     }
-    expect(querySelectorAll.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(querySelectorAll.mock.calls.filter(([selector]) => selector === FALLBACK_SEARCH).length).toBeLessThanOrEqual(2);
+    expect(querySelectorAll.mock.calls.length).toBeLessThanOrEqual(4);
 
     mutate();
     const button = show("player-skip-intro");
@@ -136,7 +160,7 @@ describe("next episode", () => {
         const first = show(NEXT);
         mutate();
         jest.advanceTimersByTime(60_000);
-        buttons = [];
+        hideAll();
         const second = show("next-episode-seamless-button-draining");
         mutate();
         jest.advanceTimersByTime(60_000);
@@ -147,30 +171,128 @@ describe("next episode", () => {
     test("is not clicked when the old button is still there after the next episode started", () => {
         show(NEXT);
         mutate();
-        (globalThis as any).location.pathname = "/watch/2";
+        goTo("/watch/2");
         video.currentSrc = "blob:2";
-        buttons = [];
+        hideAll();
         const leftover = show(NEXT);
         mutate();
         jest.advanceTimersByTime(8000);
-        buttons = [];
+        hideAll();
         mutate();
         jest.advanceTimersByTime(60_000);
         expect(leftover.click).not.toHaveBeenCalled();
     });
 
     test.each([
-        ["address", () => { (globalThis as any).location.pathname = "/watch/2"; }],
+        ["address", () => goTo("/watch/2")],
         ["video", () => { video.currentSrc = "blob:2"; }],
     ])("is clicked again in the next episode, recognized by its %s", (_name, startNextEpisode) => {
         show(NEXT);
         mutate();
-        buttons = [];
+        hideAll();
         startNextEpisode();
         mutate();
         jest.advanceTimersByTime(20_000);
         const next = show(NEXT);
         mutate();
         expect(next.click).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("fallback for buttons without a known data-uia", () => {
+    const fallbackButtons: [string, keyof Configuration, string | undefined, object][] = [
+        ["renamed intro button", "skipIntro", "player-skip-intro-v2", {}],
+        ["renamed recap button", "skipRecap", "skip-recap", {}],
+        ["renamed next episode button", "autoClickNextEpisode", "next-episode-button", {}],
+        ["renamed continue button", "autoClickContinueWatching", "interrupt-continue", {}],
+        ["English intro label", "skipIntro", undefined, { label: "Skip Intro" }],
+        ["German intro label", "skipIntro", undefined, { label: " Intro  überspringen " }],
+        ["French intro label", "skipIntro", undefined, { label: "Passer l’intro" }],
+        ["invisible recap label", "skipRecap", undefined, { ariaLabel: "Rückblick überspringen" }],
+        ["next episode label", "autoClickNextEpisode", undefined, { label: "Nächste Folge" }],
+        ["continue label", "autoClickContinueWatching", "abc", { label: "Continue Watching" }],
+        ["class in an unknown language", "skipIntro", undefined, { label: "???", className: "watch-video--skip-content-button" }],
+    ];
+
+    beforeEach(() => {
+        video.currentTime = 2950;
+        startContentScript();
+        jest.advanceTimersByTime(20_000);
+    });
+
+    test.each(fallbackButtons)("clicks %s", (_name, _key, uia, options) => {
+        const button = show(uia, options);
+        mutate();
+        expect(button.click).toHaveBeenCalledTimes(1);
+    });
+
+    test.each(fallbackButtons)("does not click %s when %p is disabled", (_name, key, uia, options) => {
+        config[key] = false;
+        const button = show(uia, options);
+        mutate();
+        jest.advanceTimersByTime(5000);
+        expect(button.click).not.toHaveBeenCalled();
+    });
+
+    test("does not guess by class when only one of intro and recap is wanted", () => {
+        config.skipRecap = false;
+        const button = show(undefined, { className: "watch-video--skip-content-button" });
+        mutate();
+        expect(button.click).not.toHaveBeenCalled();
+    });
+
+    test("does not treat a disabled recap button as intro", () => {
+        config.skipRecap = false;
+        const button = show("player-skip-recap", { label: "Skip Intro", className: "watch-video--skip-content-button" });
+        mutate();
+        expect(button.click).not.toHaveBeenCalled();
+    });
+
+    test("prefers the button with the known data-uia", () => {
+        const other = show(undefined, { label: "Skip Intro" });
+        const known = show("player-skip-intro");
+        mutate();
+        expect(known.click).toHaveBeenCalledTimes(1);
+        expect(other.click).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ["next episode button in the control bar", "control-next", { ariaLabel: "Next Episode", label: "Next Episode" }],
+        ["next episode button with only an icon", undefined, { ariaLabel: "Next Episode" }],
+        ["watch credits button", "watch-credits-seamless-button", { label: "Watch Credits" }],
+        ["longer text that contains a label", undefined, { label: "Skip Intro of all episodes" }],
+        ["hidden button", undefined, { label: "Skip Intro", className: "hidden" }],
+        ["text that is not a button", undefined, { label: "Skip Intro", tag: "div" }],
+    ])("does not click %s", (_name, uia, options) => {
+        const button = show(uia, options);
+        mutate();
+        jest.advanceTimersByTime(5000);
+        expect(button.click).not.toHaveBeenCalled();
+    });
+
+    test("does not click outside of the player", () => {
+        goTo("/browse");
+        const button = show(undefined, { label: "Continue Watching" });
+        mutate();
+        expect(button.click).not.toHaveBeenCalled();
+    });
+
+    test("waits for the end of the episode before clicking next episode", () => {
+        video.currentTime = 1500;
+        const button = show(undefined, { label: "Next Episode" });
+        mutate();
+        jest.advanceTimersByTime(5000);
+        expect(button.click).not.toHaveBeenCalled();
+        video.currentTime = 2941;
+        jest.advanceTimersByTime(1000);
+        expect(button.click).toHaveBeenCalledTimes(1);
+    });
+
+    test("does not click next episode while the duration is unknown", () => {
+        video.duration = NaN;
+        const button = show(undefined, { label: "Next Episode" });
+        mutate();
+        jest.advanceTimersByTime(5000);
+        expect(button.click).not.toHaveBeenCalled();
     });
 });
