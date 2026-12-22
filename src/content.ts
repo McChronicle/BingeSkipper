@@ -1,5 +1,6 @@
-import { FoundButton, findButtons } from "./buttons";
+import { Detection, FoundButton, describeButtons, findButtons, isPlayerPage } from "./buttons";
 import { ConfigKey } from "./config";
+import { PAGE_INFO_REQUEST, PageInfo } from "./report";
 import { config } from "./storage";
 
 // Netflix changes the page many times per second, so search it at most once per interval
@@ -17,6 +18,7 @@ const END_OF_EPISODE_S: number = 60;
 const END_OF_EPISODE_CHECK_MS: number = 1000;
 
 const lastClicks: Map<ConfigKey, number> = new Map<ConfigKey, number>();
+const lastDetections: Map<ConfigKey, Detection> = new Map<ConfigKey, Detection>();
 let finishedEpisode: string | undefined;
 let lastCheck: number = -Infinity;
 let scheduledCheck: ReturnType<typeof setTimeout> | undefined;
@@ -49,6 +51,7 @@ function clickButtons(): void {
             finishedEpisode = currentEpisode();
         }
         lastClicks.set(key, now);
+        lastDetections.set(key, detection);
         element.click();
     });
 
@@ -79,6 +82,13 @@ function onMutation(): void {
         scheduledCheck ??= setTimeout(clickButtons, CHECK_INTERVAL_MS - elapsed);
     }
 }
+
+// the popup asks for this when the user reports a problem
+chrome.runtime.onMessage.addListener((message: unknown, _sender: chrome.runtime.MessageSender, sendResponse: (response: PageInfo) => void) => {
+    if (message === PAGE_INFO_REQUEST) {
+        sendResponse({ isPlayerPage: isPlayerPage(), buttons: describeButtons(), clicks: Object.fromEntries(lastDetections) });
+    }
+});
 
 const observer: MutationObserver = new MutationObserver(onMutation);
 observer.observe(document.body, { childList: true, subtree: true });
