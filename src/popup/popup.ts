@@ -1,4 +1,3 @@
-import { PAGE_INFO_REQUEST, PageInfo, createReportUrl } from "../report";
 import { config } from "../storage";
 
 // load checkbox state from synced storage when popup is opened
@@ -22,28 +21,3 @@ document.querySelectorAll("input[type=checkbox]").forEach(function(checkbox: Ele
         chrome.storage.sync.set({ [checkboxElement.value]: checkboxElement.checked });
     });
 });
-
-// open a prefilled problem report
-document.getElementById("report-problem")?.addEventListener("click", async () => {
-    const url: string = createReportUrl({
-        version: chrome.runtime.getManifest().version,
-        browser: navigator.userAgent,
-        language: navigator.language,
-        config,
-        page: await loadPageInfo(),
-    });
-    await chrome.tabs.create({ url });
-});
-
-async function loadPageInfo(): Promise<PageInfo | undefined> {
-    const [tab]: chrome.tabs.Tab[] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id === undefined) {
-        return undefined;
-    }
-    try {
-        return await chrome.tabs.sendMessage<string, PageInfo>(tab.id, PAGE_INFO_REQUEST);
-    } catch {
-        // the content script only runs on Netflix
-        return undefined;
-    }
-}
