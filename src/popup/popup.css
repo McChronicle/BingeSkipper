@@ -1,3 +1,106 @@
-#main-container {
-    min-width: 16rem;
+*,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    width: 320px;
+    margin: 0;
+    background: #141414;
+    color: #fff;
+    font: 16px/24px system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    user-select: none;
+}
+
+main {
+    padding: 20px;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+h1 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    cursor: pointer;
+}
+
+/* the transparent borders become visible in high contrast mode, where backgrounds are removed */
+.switch {
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 24px;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: #6e6e6e;
+    cursor: pointer;
+}
+
+.switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: #fff;
+}
+
+.switch:checked {
+    background: #e50914;
+}
+
+.switch:checked::after {
+    transform: translateX(16px);
+}
+
+.switch:focus-visible,
+button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+button {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 16px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: #262626;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #333;
+}
+
+/* only animate switches the user has clicked, not the initial state when the popup opens */
+@media (prefers-reduced-motion: no-preference) {
+    .switch:focus,
+    .switch:focus::after {
+        transition: background 0.15s, transform 0.15s;
+    }
 }

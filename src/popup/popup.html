@@ -1,44 +1,39 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <title>Netflix AutoSkip</title>
     <meta charset="utf-8" />
     <link rel="stylesheet" href="popup.css" />
-    <link rel="stylesheet" href="bootstrap.min.css">
   </head>
-  <body class="bg-dark">
-    <div class="container" id="main-container">
-      <h5 class="row user-select-none p-2" style="color: #dc1e2754">
-        Netflix AutoSkip
-      </h5>
-      <div class="form-check text-light">
-        <label class="form-check-label user-select-none" for="skip-intro">
-          <input class="form-check-input" type="checkbox" id="skip-intro" value="skipIntro"/>
-          skip intro
-        </label>
-      </div>
-      <div class="form-check text-light">
-        <label class="form-check-label user-select-none" for="skip-recap">
-          <input class="form-check-input" type="checkbox" id="skip-recap" value="skipRecap"/>
-          skip recap
-        </label>
-      </div>
-      <div class="form-check text-light">
-        <label class="form-check-label user-select-none" for="auto-click-next-episode">
-          <input class="form-check-input" type="checkbox" id="auto-click-next-episode" value="autoClickNextEpisode"/>
-          auto click next episode
-        </label>
-      </div>
-      <div class="form-check text-light mb-1">
-        <label class="form-check-label user-select-none" for="auto-click-continue-watching">
-          <input class="form-check-input" type="checkbox" id="auto-click-continue-watching" value="autoClickContinueWatching"/>
-          auto click continue watching
-        </label>
-      </div>
-      <button type="button" class="btn btn-sm btn-outline-light w-100 my-2" id="report-problem" title="Opens a prefilled form. Best used while the button that was not clicked is still visible.">
-        report a problem
+  <body>
+    <main>
+      <header>
+        <svg width="28" height="20" viewBox="0 0 28 20" fill="none" aria-hidden="true">
+          <path d="M1 1.5v17L13 10z" fill="#e50914"/>
+          <path d="M14 3l6 7-6 7M19.5 3l6 7-6 7" stroke="#e50914" stroke-width="2"/>
+        </svg>
+        <h1>Netflix AutoSkip</h1>
+      </header>
+      <label class="option" for="skip-intro">
+        Skip intro
+        <input class="switch" type="checkbox" role="switch" id="skip-intro" value="skipIntro"/>
+      </label>
+      <label class="option" for="skip-recap">
+        Skip recap
+        <input class="switch" type="checkbox" role="switch" id="skip-recap" value="skipRecap"/>
+      </label>
+      <label class="option" for="auto-click-next-episode">
+        Next episode
+        <input class="switch" type="checkbox" role="switch" id="auto-click-next-episode" value="autoClickNextEpisode"/>
+      </label>
+      <label class="option" for="auto-click-continue-watching">
+        Continue watching
+        <input class="switch" type="checkbox" role="switch" id="auto-click-continue-watching" value="autoClickContinueWatching"/>
+      </label>
+      <button type="button" id="report-problem" title="Opens a prefilled form. Best used while the button that was not clicked is still visible.">
+        Report a problem
       </button>
-    </div>
+    </main>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

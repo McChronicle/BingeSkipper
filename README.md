@@ -24,10 +24,10 @@ This is a simple plugin for Chromium based browsers that skips the following Net
 8. (Optional) If you want to update the extension, just repeat steps 1-6
 
 ## How to use
-Just install the extension and it will work automatically. If you want to disable a feature, you can do so by clicking the extension icon and unchecking the feature you want to disable.
+Just install the extension and it will work automatically. If you want to disable a feature, you can do so by clicking the extension icon and switching off the feature you want to disable.
 
 ## How to report a problem
-Click the extension icon and then "report a problem", ideally while the button that was not clicked is still visible. This opens a prefilled form with your version, browser, settings and the technical names of the buttons on the page. Nothing is sent until you submit it.
+Click the extension icon and then "Report a problem", ideally while the button that was not clicked is still visible. This opens a prefilled form with your version, browser, settings and the technical names of the buttons on the page. Nothing is sent until you submit it.
 
 ## How to uninstall
 ### Chromium based browsers
